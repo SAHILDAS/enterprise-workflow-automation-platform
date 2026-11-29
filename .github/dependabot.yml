@@ -7,6 +7,10 @@ updates:
     groups:
       spring:
         patterns: ["org.springframework*", "io.micrometer*"]
+    # Major upgrades (Spring Boot 4, Java 25+, Mantine 9, ...) are planned deliberately, not automated.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -14,10 +18,18 @@ updates:
     groups:
       frontend:
         update-types: [minor, patch]
+    # Major upgrades (Spring Boot 4, Java 25+, Mantine 9, ...) are planned deliberately, not automated.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    # Major upgrades (Spring Boot 4, Java 25+, Mantine 9, ...) are planned deliberately, not automated.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories:
       - /services/workflow-service
@@ -25,9 +37,17 @@ updates:
       - /frontend
     schedule:
       interval: monthly
+    # Major upgrades (Spring Boot 4, Java 25+, Mantine 9, ...) are planned deliberately, not automated.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: terraform
     directories:
       - /infrastructure/aws/terraform
       - /infrastructure/aws/bootstrap
     schedule:
       interval: monthly
+    # Major upgrades (Spring Boot 4, Java 25+, Mantine 9, ...) are planned deliberately, not automated.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
