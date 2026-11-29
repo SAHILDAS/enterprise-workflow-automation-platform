@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -pl services/workflow-service -am -DskipTests package \
  && java -Djarmode=tools -jar services/workflow-service/target/workflow-service-*.jar extract --layers --launcher --destination /extracted
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:25-jre-noble
 LABEL org.opencontainers.image.title="workflow-service" \
       org.opencontainers.image.source="https://github.com/SAHILDAS/enterprise-workflow-automation-platform" \
       org.opencontainers.image.licenses="MIT"
