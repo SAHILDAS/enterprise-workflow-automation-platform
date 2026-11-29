@@ -78,7 +78,7 @@ jobs:
         if: inputs.action == 'deploy'
 
       # Lets `docker buildx --cache-to type=gha` in deploy.sh use the Actions cache.
-      - uses: crazy-max/ghaction-github-runtime@v3
+      - uses: crazy-max/ghaction-github-runtime@v4
         if: inputs.action == 'deploy'
 
       - name: Deploy
