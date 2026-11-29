@@ -16,12 +16,17 @@ public interface WorkflowRepository extends JpaRepository<Workflow, UUID>, JpaSp
 
     boolean existsByNameIgnoreCase(String name);
 
+    // Events can arrive out of order (SNS/SQS standard queues, consumer retries). The status is
+    // only replaced by an event at least as recent as the one that set it (last_status_at).
+
     @Modifying
     @Query(value = """
             UPDATE workflows
                SET run_count = run_count + 1,
-                   last_run_at = :at,
-                   last_run_status = 'RUNNING'
+                   last_run_at = GREATEST(COALESCE(last_run_at, :at), :at),
+                   last_run_status = CASE WHEN last_status_at IS NULL OR last_status_at <= :at
+                                          THEN 'RUNNING' ELSE last_run_status END,
+                   last_status_at = GREATEST(COALESCE(last_status_at, :at), :at)
              WHERE id = :id
             """, nativeQuery = true)
     int recordRunStarted(@Param("id") UUID id, @Param("at") Instant at);
@@ -29,11 +34,14 @@ public interface WorkflowRepository extends JpaRepository<Workflow, UUID>, JpaSp
     @Modifying
     @Query(value = """
             UPDATE workflows
-               SET last_run_status = :status,
-                   failure_count = failure_count + :failed
+               SET failure_count = failure_count + :failed,
+                   last_run_status = CASE WHEN last_status_at IS NULL OR last_status_at <= :at
+                                          THEN :status ELSE last_run_status END,
+                   last_status_at = GREATEST(COALESCE(last_status_at, :at), :at)
              WHERE id = :id
             """, nativeQuery = true)
-    int recordRunFinished(@Param("id") UUID id, @Param("status") String status, @Param("failed") int failed);
+    int recordRunFinished(@Param("id") UUID id, @Param("status") String status, @Param("failed") int failed,
+                          @Param("at") Instant at);
 
     static Specification<Workflow> hasStatus(WorkflowStatus status) {
         return (root, query, cb) -> status == null ? null : cb.equal(root.get("status"), status);

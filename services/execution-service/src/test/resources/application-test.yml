@@ -1,6 +1,6 @@
 platform:
-  kafka:
-    enabled: false
+  messaging:
+    broker: none
   engine:
     poll-interval: 100ms
     initial-delay: 100ms

@@ -23,3 +23,7 @@ output "public_url" {
   value     = "https://${aws_instance.app.public_ip}"
   sensitive = true
 }
+
+output "stats_dead_letter_queue_url" {
+  value = aws_sqs_queue.stats_dlq.url
+}

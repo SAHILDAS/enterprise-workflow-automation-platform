@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * used for deserialization. Malformed records go straight to the dead-letter topic.
  */
 @Component
-@ConditionalOnProperty(prefix = "platform.kafka", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "platform.messaging", name = "broker", havingValue = "kafka", matchIfMissing = true)
 public class ExecutionEventsListener {
 
     private final ObjectMapper objectMapper;

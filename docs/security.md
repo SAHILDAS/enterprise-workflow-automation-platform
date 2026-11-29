@@ -64,7 +64,7 @@ TOKEN=$TOKEN scripts/smoke-test.sh
 | Duplicate side effects | Idempotency keys on run start and on outbound HTTP calls; deduplicated event consumption. |
 | Lost updates | ETag / If-Match and optimistic locking on every aggregate. |
 | Information leaks | Problem responses never include stack traces or SQL. The UI proxy blocks `/internal/**` and `/actuator/**` (except health). |
-| Containers | Non-root users. No secrets in images. The JVM runs as PID 1 for clean shutdown. On AWS, IMDSv2 with hop limit 1 keeps containers away from instance credentials. |
+| Containers | Non-root users. No secrets in images. The JVM runs as PID 1 for clean shutdown. On AWS, IMDSv2 is required. The hop limit is 2 so the service containers can use the instance role for SNS/SQS; the role only allows this project's topics, queue, parameters and logs, and workflow HTTP steps can't reach the metadata endpoint because the egress guard blocks link-local addresses. |
 | Supply chain | Dependabot for Maven, npm, Actions, Docker and Terraform. ECR scan-on-push. |
 
 ## Secrets

@@ -4,10 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -31,13 +30,13 @@ public class OutboxConfiguration {
         return new OutboxMaintenance(repository, properties, clock, source);
     }
 
-    /** Without Kafka (e.g. the free-tier AWS stack) events simply accumulate until it is enabled. */
+    /** With broker {@code none} there is no relay: events accumulate until a broker is configured. */
     @Bean
-    @ConditionalOnProperty(prefix = "platform.kafka", name = "enabled", havingValue = "true")
-    OutboxRelay outboxRelay(OutboxRepository repository, KafkaTemplate<String, String> kafkaTemplate,
+    @ConditionalOnExpression("!'${platform.messaging.broker:kafka}'.equalsIgnoreCase('none')")
+    OutboxRelay outboxRelay(OutboxRepository repository, EventPublisher publisher,
                             TransactionTemplate transactionTemplate, OutboxProperties properties, Clock clock,
                             @Value("${spring.application.name}") String source, MeterRegistry meterRegistry) {
-        return new OutboxRelay(repository, kafkaTemplate, transactionTemplate, properties, clock, source,
+        return new OutboxRelay(repository, publisher, transactionTemplate, properties, clock, source,
                 meterRegistry);
     }
 }

@@ -93,8 +93,13 @@ info:
     name: Execution Service
 
 platform:
-  kafka:
-    enabled: ${KAFKA_ENABLED:true}
+  messaging:
+    # kafka (local default) | sns (AWS: SNS topics + SQS queues) | none (events stay in the outbox)
+    broker: ${MESSAGING_BROKER:kafka}
+    aws:
+      region: ${AWS_REGION:}
+    sns:
+      topic-arn-prefix: ${SNS_TOPIC_ARN_PREFIX:}
   security:
     enabled: ${SECURITY_ENABLED:false}
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

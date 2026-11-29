@@ -12,7 +12,10 @@ profile (`SPRING_PROFILES_ACTIVE=prod`) and these variables.
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | `workflow_user` / `workflow_password` | **required** | |
 | `DB_POOL_SIZE` | `10` | | Hikari maximum pool size |
 | `PORT` or `SERVER_PORT` | 8081 / 8082 | | HTTP port (`PORT` wins; Render sets it) |
-| `KAFKA_ENABLED` | `true` | `false` | Publish the outbox to Kafka and run consumers |
+| `MESSAGING_BROKER` | `kafka` | `none` | `kafka`, `sns` (AWS SNS topics + SQS queues) or `none` (events stay in the outbox) |
+| `SNS_TOPIC_ARN_PREFIX` | – | | `sns` only: topic ARN = prefix + topic name with dashes, e.g. `arn:aws:sns:ap-south-1:123456789012:workflow-platform-` |
+| `SQS_STATS_QUEUE_URL` | – | | `sns` only, workflow-service: queue subscribed to the execution events topic |
+| `AWS_REGION` | – | | `sns` only: region of the topics and queues; credentials come from the default AWS chain (instance role) |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | | |
 | `SECURITY_ENABLED` | `false` | `false` | Require JWTs ([security](../security.md)) |
 | `JWT_ISSUER_URI` | – | | OIDC issuer (required if security is on) |

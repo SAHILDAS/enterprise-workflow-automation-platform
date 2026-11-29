@@ -1,6 +1,8 @@
 package com.sahildas.workflow.platform.config;
 
 import com.sahildas.workflow.platform.error.GlobalProblemHandler;
+import com.sahildas.workflow.platform.messaging.AwsMessagingConfiguration;
+import com.sahildas.workflow.platform.messaging.MessagingProperties;
 import com.sahildas.workflow.platform.messaging.PlatformKafkaConfiguration;
 import com.sahildas.workflow.platform.openapi.PlatformApiProperties;
 import com.sahildas.workflow.platform.openapi.PlatformOpenApiConfiguration;
@@ -36,6 +38,7 @@ import java.time.Clock;
 @EnableConfigurationProperties({
         PlatformSecurityProperties.class,
         OutboxProperties.class,
+        MessagingProperties.class,
         PlatformApiProperties.class
 })
 @Import({
@@ -43,6 +46,7 @@ import java.time.Clock;
         PlatformSecurityConfiguration.class,
         OutboxConfiguration.class,
         PlatformKafkaConfiguration.class,
+        AwsMessagingConfiguration.class,
         PlatformOpenApiConfiguration.class
 })
 public class PlatformAutoConfiguration {

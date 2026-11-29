@@ -5,7 +5,7 @@
 #                                                  +--5432--> RDS PostgreSQL db.t3.micro (private)
 #
 # Default VPC, no NAT gateway, no load balancer, no Elastic IP: nothing here bills while stopped
-# except storage. Kafka is not deployed; events stay in the outbox table (KAFKA_ENABLED=false).
+# except storage. Events go through SNS topics and SQS queues instead of Kafka (messaging.tf).
 
 data "aws_caller_identity" "current" {}
 

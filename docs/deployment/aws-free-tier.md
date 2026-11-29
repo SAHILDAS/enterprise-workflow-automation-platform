@@ -18,6 +18,7 @@ in GitHub's logs, and the site itself requires a password.
  EC2 t3.micro  (Amazon Linux 2023, Docker)  ----------------------------+
    edge (nginx: TLS + password) -> ui (nginx) -> workflow-service        |
                                               -> execution-service       |
+   outbox --publish--> SNS topics --> SQS queue (+ DLQ) --> run stats    |
    |  5432 (security group: only from the instance)                     |
    v                                                                    |
  RDS PostgreSQL 16  db.t3.micro, 20 GB, private, encrypted              |
@@ -27,7 +28,7 @@ in GitHub's logs, and the site itself requires a password.
 ```
 
 - **Network:** the default VPC, with no NAT gateway, load balancer or Elastic IP, all of which cost money.
-- **Kafka** is not deployed; events stay in the outbox table. See [Limitations](#limitations).
+- **Events** go through **SNS + SQS** instead of Kafka (`MESSAGING_BROKER=sns`). Both are in AWS's always-free tier (1 million requests a month each), and this app uses a small fraction of that: mostly SQS long polling, about 130,000 requests a month.
 - **State:** Terraform state lives in a private, encrypted, versioned S3 bucket.
 - **GitHub access:** GitHub signs in to AWS with **OIDC**. No AWS keys are stored in GitHub.
 
@@ -46,6 +47,7 @@ Either way:
 - **Stop the environment when you don't need it** (the `stop` action). While stopped, only storage counts.
 - **CPU credits are capped:** `t3.micro` runs with "standard" credits, so it never bursts into paid CPU.
 - **ECR keeps only the newest image** per repository, to stay under 500 MB of storage.
+- **SNS and SQS** stay inside their always-free allowances; no account-age limit applies.
 
 > Free-tier rules change. Check <https://aws.amazon.com/free/> for your account before relying
 > on this.
@@ -249,9 +251,8 @@ state lock does.
 
 ## Limitations
 
-- **Single instance, no Kafka.** The free tier has no room for a broker.
-  - The outbox keeps every event, and run statistics on the workflows page stay at zero.
-  - To add Kafka later, set `KAFKA_ENABLED=true` and `KAFKA_BOOTSTRAP_SERVERS` (e.g. a managed Kafka service). The outbox then publishes the backlog.
+- **Single instance.** One EC2 instance runs everything; there's no failover.
+- **SNS/SQS instead of Kafka.** Standard topics and queues don't guarantee order, so consumers are written to tolerate it. Messages that keep failing land in `workflow-platform-workflow-stats-dlq` (kept 14 days). To use Kafka instead, set `MESSAGING_BROKER=kafka` and `KAFKA_BOOTSTRAP_SERVERS`.
 - **Self-signed TLS on a changing IP.** The fix is a domain name with a real certificate, using an Elastic IP or a load balancer, both of which cost money.
 - **Site password instead of user accounts on AWS.** The services support OIDC sign-in (see [security](../security.md)). Cognito requires an HTTPS domain for its redirect URLs, which this setup doesn't have.
 - **DNS rebinding.** The SSRF guard for HTTP steps checks addresses at call time, but DNS rebinding can still get past it. Security groups don't filter egress here.

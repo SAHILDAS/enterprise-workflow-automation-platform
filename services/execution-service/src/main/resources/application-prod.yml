@@ -7,8 +7,8 @@ spring:
     password: ${DATABASE_PASSWORD}
 
 platform:
-  kafka:
-    enabled: ${KAFKA_ENABLED:false}
+  messaging:
+    broker: ${MESSAGING_BROKER:none}
   security:
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   clients:
