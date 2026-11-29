@@ -82,6 +82,7 @@ jobs:
         run: |
           docker compose -f infrastructure/docker/docker-compose.yml --profile app --profile auth config --quiet
           AWS_REGION=x LOG_GROUP=x REGISTRY=x IMAGE_TAG=x DATABASE_URL=x DATABASE_USERNAME=x DATABASE_PASSWORD=x \
+          SNS_TOPIC_ARN_PREFIX=x SQS_STATS_QUEUE_URL=x \
             docker compose -f infrastructure/aws/instance/docker-compose.yml config --quiet
 
   images:

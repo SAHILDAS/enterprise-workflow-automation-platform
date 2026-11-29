@@ -33,7 +33,7 @@ schema. A few API changes need attention.
 | Variable | Service | Note |
 | --- | --- | --- |
 | `WORKFLOW_SERVICE_URL` | execution-service | **Required in the `prod` profile**: the workflow service's base URL, e.g. `https://workflow-service-xxxx.onrender.com`. The service won't start without it. |
-| `KAFKA_ENABLED` | both | Defaults to `false` in `prod` (unchanged behaviour). |
+| `MESSAGING_BROKER` | both | Replaces the earlier `KAFKA_ENABLED` flag: `kafka`, `sns` or `none`. Defaults to `none` in `prod` (unchanged behaviour). |
 | `SECURITY_ENABLED` | both | Defaults to `false`; see [security](security.md). |
 | `CORS_ALLOWED_ORIGINS` | both | Set if a browser UI calls the services directly from another origin. |
 

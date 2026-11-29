@@ -88,16 +88,19 @@ Every run carries a JSON document that templates and conditions read:
 Services never send to Kafka inside a business transaction:
 - **Writing:** changes write an `outbox_events` row in the **same** transaction, so an event exists if and only if the change committed.
 - **Relaying:** `OutboxRelay` publishes rows in order, waits for the broker acknowledgement, then marks them published. It stops a batch at the first failure so events stay in order. It retries with backoff; published rows are deleted after 7 days.
-- **Without Kafka** (`KAFKA_ENABLED=false`, as on AWS free tier), events wait in the table and are published once Kafka is enabled.
+- **Transport** is chosen with `MESSAGING_BROKER`:
+  - `kafka` (local default): Kafka topics, consumers with a `<topic>.DLT` dead-letter topic.
+  - `sns` (AWS): one SNS topic per logical topic; consumers read from SQS queues subscribed to it (raw message delivery), with an SQS dead-letter queue after 5 failed receives.
+  - `none`: events wait in the table and are published once a broker is configured.
 
 Every message is an `EventEnvelope`: `{eventId, eventType, schemaVersion, aggregateType, aggregateId, occurredAt, payload}`. The message also carries `eventType` and `eventId` headers. Payloads are parsed by hand from strings, so no class names from the wire are ever deserialised.
 
-| Topic | Events |
+| Topic (Kafka name; SNS topic `workflow-platform-<name with dashes>`) | Events |
 | --- | --- |
 | `workflow.lifecycle.events` | WorkflowCreated, WorkflowVersionPublished, WorkflowActivated, WorkflowDeactivated, WorkflowArchived |
 | `execution.lifecycle.events` | ExecutionStarted, StepCompleted, StepFailed, ApprovalRequested, ExecutionCompleted, ExecutionFailed, ExecutionCancelled, ExecutionTimedOut |
 
-**Stats consumer:** workflow-service consumes execution events to maintain run statistics. It's idempotent through `processed_events`. A failing record is retried with backoff, then parked on `<topic>.DLT`.
+**Stats consumer:** workflow-service consumes execution events to maintain run statistics. It's idempotent through `processed_events`, and tolerant of out-of-order delivery (SNS/SQS standard queues don't guarantee order): a status is only replaced by a newer event. A failing message is retried, then dead-lettered (`<topic>.DLT` on Kafka, the `-dlq` queue on SQS).
 
 ## Data
 

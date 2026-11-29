@@ -4,7 +4,7 @@ Design workflows in the browser, publish them as immutable versions, and run the
 execution engine. Steps can call APIs, wait for human approval, branch on data, pause and send
 notifications, with retries, timeouts and a full audit trail.
 
-**Stack:** Java 21 · Spring Boot 3.5 · PostgreSQL · Kafka (optional) · React 19 + Mantine ·
+**Stack:** Java 21 · Spring Boot 3.5 · PostgreSQL · Kafka or AWS SNS/SQS · React 19 + Mantine ·
 Docker · Terraform · GitHub Actions · AWS
 
 [![CI](https://github.com/SAHILDAS/enterprise-workflow-automation-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/SAHILDAS/enterprise-workflow-automation-platform/actions/workflows/ci.yml)
@@ -57,7 +57,7 @@ or `make help` for every command.
                                 └── /execution-api ─> execution-service  engine, approvals, audit
                                                            │  fetches the version snapshot at run start
          PostgreSQL <── both services (own tables) ────────┘
-         outbox_events ──relay──> Kafka (optional) ──> run statistics
+         outbox_events ──relay──> Kafka (local) | SNS → SQS (AWS) ──> run statistics
 ```
 
 Details: [architecture](docs/architecture/overview.md) · [step types](docs/architecture/step-types.md) ·
@@ -69,6 +69,7 @@ After a one-time `make aws-bootstrap`, everything runs from the GitHub **Actions
 `main`: **deploy**, **stop**, **start**, **status**, **email-url**, **destroy**.
 
 - **Size:** a `t3.micro` instance and a `db.t3.micro` database, with a US$1 budget alert.
+- **Events:** SNS topics and SQS queues replace Kafka; both have an always-free allowance.
 - **Getting the link:** the site's address is emailed to you and never appears in the public logs.
 - **Access:** the site is served over HTTPS and protected by a password, optionally limited to your IP.
 

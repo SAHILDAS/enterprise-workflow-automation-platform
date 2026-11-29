@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @IntegrationTest
 @Import(KafkaEventsIT.KafkaInfrastructure.class)
 @TestPropertySource(properties = {
-        "platform.kafka.enabled=true",
+        "platform.messaging.broker=kafka",
         "spring.kafka.listener.auto-startup=true",
         "platform.outbox.poll-interval-ms=200",
         "platform.outbox.initial-delay-ms=0"

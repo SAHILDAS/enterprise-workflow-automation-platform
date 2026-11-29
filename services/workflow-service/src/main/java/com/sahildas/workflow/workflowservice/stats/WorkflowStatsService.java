@@ -47,12 +47,13 @@ public class WorkflowStatsService {
         if (event.workflowId() == null) {
             throw new IllegalArgumentException("Execution event without workflowId: " + envelope.eventId());
         }
+        java.time.Instant at = envelope.occurredAt() != null ? envelope.occurredAt() : java.time.Instant.now();
         if (started) {
-            workflows.recordRunStarted(event.workflowId(), envelope.occurredAt());
+            workflows.recordRunStarted(event.workflowId(), at);
         } else {
             boolean failed = !EventTypes.EXECUTION_COMPLETED.equals(type)
                     && !EventTypes.EXECUTION_CANCELLED.equals(type);
-            workflows.recordRunFinished(event.workflowId(), event.status(), failed ? 1 : 0);
+            workflows.recordRunFinished(event.workflowId(), event.status(), failed ? 1 : 0, at);
         }
     }
 }

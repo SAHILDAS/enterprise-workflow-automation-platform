@@ -8,7 +8,7 @@ x-service-env: &service-env
   DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-workflow_db}
   DATABASE_USERNAME: ${POSTGRES_USER:-workflow_user}
   DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-workflow_password}
-  KAFKA_ENABLED: "true"
+  MESSAGING_BROKER: kafka
   KAFKA_BOOTSTRAP_SERVERS: kafka:9093
   SECURITY_ENABLED: ${SECURITY_ENABLED:-false}
   JWT_ISSUER_URI: http://localhost:8180/realms/workflow

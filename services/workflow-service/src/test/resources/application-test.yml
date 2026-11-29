@@ -1,6 +1,6 @@
 platform:
-  kafka:
-    enabled: false
+  messaging:
+    broker: none
 spring:
   kafka:
     listener:

@@ -14,6 +14,9 @@ locals {
     "app_username"  = var.app_username
     "log_group"     = aws_cloudwatch_log_group.containers.name
     "sns_topic_arn" = aws_sns_topic.notifications.arn
+    # Event transport (messaging.tf)
+    "event_topic_arn_prefix" = local.event_topic_arn_prefix
+    "stats_queue_url"        = aws_sqs_queue.stats.url
   }
 }
 
@@ -103,7 +106,12 @@ resource "aws_iam_role_policy" "instance" {
       {
         Effect   = "Allow"
         Action   = ["sns:Publish"]
-        Resource = aws_sns_topic.notifications.arn
+        Resource = concat([aws_sns_topic.notifications.arn], [for t in aws_sns_topic.events : t.arn])
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"]
+        Resource = aws_sqs_queue.stats.arn
       },
     ]
   })
@@ -144,10 +152,11 @@ resource "aws_instance" "app" {
     cpu_credits = "standard"
   }
 
-  # IMDSv2 only; hop limit 1 keeps containers away from instance credentials.
+  # IMDSv2 only. Hop limit 2 lets the service containers use the instance role for SNS/SQS;
+  # workflow HTTP steps still cannot reach the metadata endpoint (EgressGuard blocks link-local).
   metadata_options {
     http_tokens                 = "required"
-    http_put_response_hop_limit = 1
+    http_put_response_hop_limit = 2
     http_endpoint               = "enabled"
   }
 

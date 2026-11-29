@@ -17,6 +17,7 @@ Useful metrics:
 | `workflow_engine_steps_in_flight` | steps currently executing on this instance |
 | `platform_outbox_pending` | events not yet published (grows while Kafka is off or down) |
 | `platform_outbox_published_total`, `platform_outbox_failures_total` | relay throughput / errors |
+| `platform_sqs_messages_total{consumer,outcome}` | SQS messages processed / failed (AWS) |
 | `resilience4j_circuitbreaker_state{name="workflowService"}` | execution-service → workflow-service circuit breaker |
 
 **Logs:**
@@ -49,10 +50,16 @@ step with a fresh attempt budget. To list them:
 
 | Situation | What to do |
 | --- | --- |
-| Kafka is disabled | Expected; events will be published once `KAFKA_ENABLED=true`. |
+| `MESSAGING_BROKER=none` | Expected; events will be published once a broker is configured. |
 | Relay is failing | Look for `Outbox publish failed` warnings. Rows retry with backoff up to 5 minutes; `attempts` and `last_error` are on each row: `SELECT event_type, attempts, last_error FROM outbox_events WHERE published_at IS NULL ORDER BY created_at LIMIT 20;` |
 
-### Messages on a dead-letter topic
+### Messages in the SQS dead-letter queue (AWS)
+
+`workflow-platform-workflow-stats-dlq` holds execution events the stats consumer failed to
+process 5 times. Look at them in the SQS console (*Send and receive messages → Poll*). After
+fixing the cause, use *Start DLQ redrive* to move them back; duplicates are ignored.
+
+### Messages on a dead-letter topic (Kafka)
 
 `execution.lifecycle.events.DLT` holds records the run-statistics consumer couldn't process
 after retries, or that were malformed.

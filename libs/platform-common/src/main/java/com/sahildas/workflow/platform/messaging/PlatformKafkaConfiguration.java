@@ -1,6 +1,9 @@
 package com.sahildas.workflow.platform.messaging;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.sahildas.workflow.platform.outbox.EventPublisher;
+import com.sahildas.workflow.platform.outbox.KafkaEventPublisher;
+import com.sahildas.workflow.platform.outbox.OutboxProperties;
 import org.apache.kafka.common.TopicPartition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -24,12 +27,18 @@ public class PlatformKafkaConfiguration {
         return new IdempotencyGuard(repository, clock);
     }
 
+    @Bean
+    @ConditionalOnProperty(prefix = "platform.messaging", name = "broker", havingValue = "kafka", matchIfMissing = true)
+    EventPublisher kafkaEventPublisher(KafkaTemplate<String, String> kafkaTemplate, OutboxProperties properties) {
+        return new KafkaEventPublisher(kafkaTemplate, properties.getSendTimeout());
+    }
+
     /**
      * Retries a failing record a few times with backoff, then parks it on {@code <topic>.DLT}
      * so one bad message can never block a partition. Malformed payloads skip the retries.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "platform.kafka", name = "enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "platform.messaging", name = "broker", havingValue = "kafka", matchIfMissing = true)
     CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
         ExponentialBackOff backOff = new ExponentialBackOff(1_000L, 2.0);
         backOff.setMaxElapsedTime(15_000L);

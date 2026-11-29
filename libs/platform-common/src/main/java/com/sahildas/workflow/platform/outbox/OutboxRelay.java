@@ -1,24 +1,20 @@
 package com.sahildas.workflow.platform.outbox;
 
-import com.sahildas.workflow.contracts.events.EventEnvelope;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
- * Publishes outbox rows to Kafka, oldest first. Each send waits for the broker acknowledgement
+ * Publishes outbox rows through the configured {@link EventPublisher} (Kafka or SNS), oldest
+ * first. Each send waits for the broker acknowledgement
  * before the row is marked published, giving at-least-once delivery; consumers dedupe on eventId.
  * On the first failure the batch stops so events for one aggregate stay in order.
  */
@@ -27,7 +23,7 @@ public class OutboxRelay {
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
 
     private final OutboxRepository repository;
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final EventPublisher publisher;
     private final TransactionTemplate transactionTemplate;
     private final OutboxProperties properties;
     private final Clock clock;
@@ -35,17 +31,17 @@ public class OutboxRelay {
     private final Counter published;
     private final Counter failures;
 
-    public OutboxRelay(OutboxRepository repository, KafkaTemplate<String, String> kafkaTemplate,
+    public OutboxRelay(OutboxRepository repository, EventPublisher publisher,
                        TransactionTemplate transactionTemplate, OutboxProperties properties, Clock clock,
                        String source, MeterRegistry meterRegistry) {
         this.repository = repository;
-        this.kafkaTemplate = kafkaTemplate;
+        this.publisher = publisher;
         this.transactionTemplate = transactionTemplate;
         this.properties = properties;
         this.clock = clock;
         this.source = source;
-        this.published = Counter.builder("platform.outbox.published").register(meterRegistry);
-        this.failures = Counter.builder("platform.outbox.failures").register(meterRegistry);
+        this.published = Counter.builder("platform.outbox.published").tag("broker", publisher.name()).register(meterRegistry);
+        this.failures = Counter.builder("platform.outbox.failures").tag("broker", publisher.name()).register(meterRegistry);
     }
 
     @Scheduled(fixedDelayString = "${platform.outbox.poll-interval-ms:1000}",
@@ -62,7 +58,7 @@ public class OutboxRelay {
         int sent = 0;
         for (OutboxEvent event : batch) {
             try {
-                send(event);
+                publisher.publish(event);
                 event.markPublished(clock.instant());
                 published.increment();
                 sent++;
@@ -76,16 +72,6 @@ public class OutboxRelay {
             }
         }
         return sent;
-    }
-
-    private void send(OutboxEvent event) throws Exception {
-        ProducerRecord<String, String> record = new ProducerRecord<>(
-                event.getTopic(), event.getAggregateId(), event.getEnvelope().toString());
-        record.headers().add(EventEnvelope.HEADER_EVENT_TYPE, event.getEventType().getBytes(StandardCharsets.UTF_8));
-        record.headers().add(EventEnvelope.HEADER_EVENT_ID, event.getId().toString().getBytes(StandardCharsets.UTF_8));
-        record.headers().add(EventEnvelope.HEADER_SCHEMA_VERSION,
-                String.valueOf(OutboxWriter.SCHEMA_VERSION).getBytes(StandardCharsets.UTF_8));
-        kafkaTemplate.send(record).get(properties.getSendTimeout().toMillis(), TimeUnit.MILLISECONDS);
     }
 
     Duration backoff(int attempt) {

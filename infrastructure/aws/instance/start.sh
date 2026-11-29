@@ -40,6 +40,8 @@ IMAGE_TAG=$IMAGE_TAG
 DATABASE_URL=$(param db_url)
 DATABASE_USERNAME=$(param db_username)
 DATABASE_PASSWORD=$(param db_password)
+SNS_TOPIC_ARN_PREFIX=$(param event_topic_arn_prefix)
+SQS_STATS_QUEUE_URL=$(param stats_queue_url)
 ENV
 
 # Self-signed certificate for this boot's address (the IP changes after stop/start).

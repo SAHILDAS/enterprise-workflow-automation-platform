@@ -196,7 +196,7 @@ resource "aws_iam_role_policy" "github_deploy" {
       {
         Sid      = "ComputeAndDatabaseInRegion"
         Effect   = "Allow"
-        Action   = ["ec2:*", "rds:*", "logs:*", "sns:*", "ecr:*", "ssm:*"]
+        Action   = ["ec2:*", "rds:*", "logs:*", "sns:*", "sqs:*", "ecr:*", "ssm:*"]
         Resource = "*"
         Condition = {
           StringEquals = { "aws:RequestedRegion" = var.region }
