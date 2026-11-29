@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.localstack.LocalStackContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -43,6 +44,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * (deduplicated, tolerant of out-of-order delivery, poison messages dead-lettered).
  */
 @IntegrationTest
+// Its outbox relay and consumer keep running while the context is cached; close it so they
+// cannot take events that belong to later test classes.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SnsSqsEventsIT {
 
     static final LocalStackContainer LOCALSTACK =

@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.kafka.KafkaContainer;
 
@@ -39,6 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Outbox relay -> Kafka, and execution events -> run statistics (deduplicated, bad records to DLT). */
 @IntegrationTest
+// Its outbox relay and consumer keep running while the context is cached; close it so they
+// cannot take events that belong to later test classes.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Import(KafkaEventsIT.KafkaInfrastructure.class)
 @TestPropertySource(properties = {
         "platform.messaging.broker=kafka",
