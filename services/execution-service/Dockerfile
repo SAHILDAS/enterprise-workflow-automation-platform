@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -pl services/execution-service -am -DskipTests package \
  && java -Djarmode=tools -jar services/execution-service/target/execution-service-*.jar extract --layers --launcher --destination /extracted
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:25-jre-noble
 LABEL org.opencontainers.image.title="execution-service" \
       org.opencontainers.image.source="https://github.com/SAHILDAS/enterprise-workflow-automation-platform" \
       org.opencontainers.image.licenses="MIT"
