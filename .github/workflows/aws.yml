@@ -1,0 +1,119 @@
+# Create, update, stop, start, inspect or destroy the AWS deployment (ap-south-1, free tier).
+# Actions -> "AWS environment" -> Run workflow (branch: main) -> choose an action.
+#
+# Setup once: docs/deployment/aws-free-tier.md
+#   - run `make aws-bootstrap` locally (state bucket + deploy role, no keys in GitHub)
+#   - create the GitHub environment "aws", limited to the main branch, with secrets
+#     AWS_DEPLOY_ROLE_ARN, NOTIFY_EMAIL, APP_PASSWORD and optionally ALLOWED_CIDRS
+#
+# The site address is emailed to NOTIFY_EMAIL and is never written to these (public) logs.
+name: AWS environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        default: status
+        options:
+          - deploy
+          - stop
+          - start
+          - status
+          - email-url
+          - destroy
+      confirm:
+        description: To destroy, type the word destroy
+        type: string
+        required: false
+  schedule:
+    # AWS restarts a stopped RDS database after 7 days; re-stop it while paused.
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+  id-token: write
+
+# One operation at a time; never cancel one half-way.
+concurrency:
+  group: aws-environment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+
+jobs:
+  run:
+    name: ${{ github.event_name == 'schedule' && 'enforce-pause' || inputs.action }}
+    # Scheduled runs only once AWS is set up (repository variable AWS_ENABLED=true).
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AWS_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 75
+    steps:
+      - name: Check the destroy confirmation
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' && inputs.confirm != 'destroy'
+        run: |
+          echo "::error::Type 'destroy' in the confirm field to destroy the deployment."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - uses: hashicorp/setup-terraform@v3
+        if: contains(fromJSON('["deploy", "destroy"]'), inputs.action)
+        with:
+          terraform_version: "~1.14"
+          terraform_wrapper: false
+
+      - uses: docker/setup-buildx-action@v3
+        if: inputs.action == 'deploy'
+
+      # Lets `docker buildx --cache-to type=gha` in deploy.sh use the Actions cache.
+      - uses: crazy-max/ghaction-github-runtime@v3
+        if: inputs.action == 'deploy'
+
+      - name: Deploy
+        if: inputs.action == 'deploy'
+        env:
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          ALLOWED_CIDRS: ${{ secrets.ALLOWED_CIDRS }}
+          IMAGE_TAG: ${{ github.sha }}
+          BUILD_CACHE_ARGS: --cache-from type=gha --cache-to type=gha,mode=max
+        run: infrastructure/aws/scripts/deploy.sh
+
+      - name: Stop
+        if: inputs.action == 'stop'
+        run: infrastructure/aws/scripts/pause.sh
+
+      - name: Start
+        if: inputs.action == 'start'
+        run: infrastructure/aws/scripts/resume.sh
+
+      - name: Status
+        if: inputs.action == 'status'
+        run: infrastructure/aws/scripts/status.sh
+
+      - name: Email the URL again
+        if: inputs.action == 'email-url'
+        run: infrastructure/aws/scripts/status.sh --notify
+
+      - name: Destroy
+        if: inputs.action == 'destroy'
+        env:
+          CONFIRM: destroy
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+        run: infrastructure/aws/scripts/destroy.sh
+
+      - name: Keep paused resources paused
+        if: github.event_name == 'schedule'
+        run: infrastructure/aws/scripts/enforce-pause.sh

@@ -1,0 +1,13 @@
+**/target
+**/node_modules
+frontend/dist
+.git
+.github
+.idea
+.vscode
+docs
+infrastructure/aws/terraform/.terraform
+infrastructure/aws/terraform/*.tfstate*
+**/*.log
+.env
+.env.*

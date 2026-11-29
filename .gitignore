@@ -43,3 +43,14 @@ build/
 
 # Generated
 out/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# AWS / Terraform (state lives in S3; local overrides never committed)
+infrastructure/aws/aws.env
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

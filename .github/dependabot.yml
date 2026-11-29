@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      spring:
+        patterns: ["org.springframework*", "io.micrometer*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directories:
+      - /services/workflow-service
+      - /services/execution-service
+      - /frontend
+    schedule:
+      interval: monthly
+  - package-ecosystem: terraform
+    directories:
+      - /infrastructure/aws/terraform
+      - /infrastructure/aws/bootstrap
+    schedule:
+      interval: monthly

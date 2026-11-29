@@ -1,5 +1,12 @@
 # Deployment Verification Checklist
 
+> **Updated for the engine release.** Before redeploying on Render, read the
+> [upgrade notes](../migration-notes.md): execution-service now requires
+> `WORKFLOW_SERVICE_URL`, Docker builds use the repository root as context, and several API
+> changes are breaking. The recommended deployment is now
+> [AWS free tier from GitHub](aws-free-tier.md).
+
+
 ## Purpose
 
 This document provides a standardized operational checklist for verifying deployments of the **Enterprise Workflow Automation Platform**.

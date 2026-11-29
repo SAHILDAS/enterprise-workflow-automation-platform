@@ -1,0 +1,89 @@
+# Runs on the EC2 instance (t3.micro, 1 GB RAM + 2 GB swap). Values come from run/.env,
+# which start.sh writes from SSM Parameter Store at every boot.
+name: workflow-platform
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: ${LOG_GROUP}
+    tag: "{{.Name}}"
+
+# Small heap, serial GC, C1 only: two services fit next to each other on 1 GB.
+x-java: &java
+  SPRING_PROFILES_ACTIVE: prod
+  DATABASE_URL: ${DATABASE_URL}
+  DATABASE_USERNAME: ${DATABASE_USERNAME}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+  DB_POOL_SIZE: "4"
+  KAFKA_ENABLED: "false"
+  SECURITY_ENABLED: "false"
+  TRACING_SAMPLING_PROBABILITY: "0.0"
+  JAVA_OPTS: >-
+    -Xms96m -Xmx224m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m
+    -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError
+
+x-java-health: &java-health
+  interval: 15s
+  timeout: 5s
+  retries: 10
+  start_period: 300s
+
+services:
+  workflow-service:
+    image: ${REGISTRY}/workflow-platform/workflow-service:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      <<: *java
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+    logging: *logging
+
+  execution-service:
+    image: ${REGISTRY}/workflow-platform/execution-service:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      <<: *java
+      WORKFLOW_SERVICE_URL: http://workflow-service:8081
+      ENGINE_MAX_CONCURRENCY: "8"
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+    depends_on:
+      workflow-service:
+        condition: service_healthy
+    logging: *logging
+
+  ui:
+    image: ${REGISTRY}/workflow-platform/workflow-ui:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      AUTH_ENABLED: "false"
+    depends_on:
+      workflow-service:
+        condition: service_healthy
+      execution-service:
+        condition: service_healthy
+    logging: *logging
+
+  # The only container with published ports: TLS + password in front of everything.
+  edge:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/workflow-platform/app/edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - /opt/workflow-platform/run/tls.crt:/etc/edge/tls.crt:ro
+      - /opt/workflow-platform/run/tls.key:/etc/edge/tls.key:ro
+      - /opt/workflow-platform/run/htpasswd:/etc/edge/htpasswd:ro
+    depends_on:
+      - ui
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    logging: *logging
