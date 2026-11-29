@@ -1,5 +1,12 @@
 # Neon PostgreSQL Setup Guide
 
+> **Updated for the engine release.** Before redeploying on Render, read the
+> [upgrade notes](../migration-notes.md): execution-service now requires
+> `WORKFLOW_SERVICE_URL`, Docker builds use the repository root as context, and several API
+> changes are breaking. The recommended deployment is now
+> [AWS free tier from GitHub](aws-free-tier.md).
+
+
 ## Purpose
 
 This document describes how the **Enterprise Workflow Automation Platform** is configured to use **Neon PostgreSQL** as its managed cloud database.

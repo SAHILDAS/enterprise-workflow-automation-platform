@@ -1,0 +1,72 @@
+{
+  "realm": "workflow",
+  "displayName": "Workflow Platform (local)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "workflows:read", "description": "View workflows and versions" },
+      { "name": "workflows:write", "description": "Create, edit, publish and activate workflows" },
+      { "name": "executions:read", "description": "View runs" },
+      { "name": "executions:write", "description": "Start, cancel and retry runs" },
+      { "name": "approvals:decide", "description": "Approve or reject approval steps" },
+      { "name": "admin", "description": "Archive workflows, metrics, every other permission" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "workflow-ui",
+      "name": "Workflow Platform UI",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/*", "http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:8080", "http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/*##http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "workflow-cli",
+      "name": "Local scripts and smoke tests (password grant, dev only)",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["workflows:read", "workflows:write", "executions:read", "executions:write", "approvals:decide", "admin"]
+    },
+    {
+      "username": "author",
+      "enabled": true,
+      "email": "author@example.com",
+      "emailVerified": true,
+      "firstName": "Alan",
+      "lastName": "Author",
+      "credentials": [{ "type": "password", "value": "author", "temporary": false }],
+      "realmRoles": ["workflows:read", "workflows:write", "executions:read", "executions:write"]
+    },
+    {
+      "username": "approver",
+      "enabled": true,
+      "email": "approver@example.com",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Approver",
+      "credentials": [{ "type": "password", "value": "approver", "temporary": false }],
+      "realmRoles": ["workflows:read", "executions:read", "approvals:decide"]
+    }
+  ]
+}

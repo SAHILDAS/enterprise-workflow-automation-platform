@@ -1,0 +1,52 @@
+#!/bin/bash
+# First-boot setup (cloud-init). Installs Docker and a systemd unit that, on EVERY boot,
+# downloads the current runtime files and starts the stack (instance/start.sh).
+set -euo pipefail
+exec > >(tee -a /var/log/workflow-bootstrap.log) 2>&1
+
+dnf install -y docker
+systemctl enable --now docker
+
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# 1 GB of RAM is tight for two JVMs: add 2 GB of swap.
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a || true
+echo 'vm.swappiness=10' > /etc/sysctl.d/90-swappiness.conf
+sysctl --system >/dev/null
+
+mkdir -p /opt/workflow-platform/app /opt/workflow-platform/run
+
+cat > /etc/systemd/system/workflow-platform.service <<'UNIT'
+[Unit]
+Description=Workflow Platform containers
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=AWS_REGION=${region}
+Environment=AWS_DEFAULT_REGION=${region}
+Environment=PARAM_ROOT=${param_root}
+ExecStart=/bin/bash -c 'aws s3 sync ${artifacts_uri} /opt/workflow-platform/app/ --delete --only-show-errors && exec bash /opt/workflow-platform/app/start.sh'
+ExecStop=/bin/bash -c 'cd /opt/workflow-platform/run && docker compose -f /opt/workflow-platform/app/docker-compose.yml --env-file .env down'
+TimeoutStartSec=1500
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable workflow-platform.service
+systemctl start --no-block workflow-platform.service

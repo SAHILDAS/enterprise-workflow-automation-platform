@@ -1,0 +1,19 @@
+platform:
+  kafka:
+    enabled: false
+  engine:
+    poll-interval: 100ms
+    initial-delay: 100ms
+    maintenance-interval: 1h
+    http:
+      # WireMock runs on localhost in tests.
+      allowed-hosts: localhost
+resilience4j:
+  retry:
+    instances:
+      workflowService:
+        wait-duration: 10ms
+logging:
+  level:
+    org.testcontainers: WARN
+    com.github.tomakehurst: WARN

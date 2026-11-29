@@ -1,0 +1,56 @@
+# Rendered by the nginx image's envsubst step; only ${WORKFLOW_SERVICE_URL} and
+# ${EXECUTION_SERVICE_URL} are substituted (nginx variables such as $uri are left alone).
+# Keep the scheme set by a TLS-terminating proxy in front of us (the AWS edge), else use ours.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    client_max_body_size 1m;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    # Service-to-service and operational endpoints are not reachable through the public proxy.
+    location ~ ^/(workflow|execution)-api/internal/ { return 404; }
+    location ~ ^/(workflow|execution)-api/actuator/(?!health) { return 404; }
+
+    location /workflow-api/ {
+        proxy_pass ${WORKFLOW_SERVICE_URL}/;
+        proxy_set_header X-Forwarded-Prefix /workflow-api;
+        include /etc/nginx/conf.d/proxy-common.inc;
+    }
+
+    location /execution-api/ {
+        proxy_pass ${EXECUTION_SERVICE_URL}/;
+        proxy_set_header X-Forwarded-Prefix /execution-api;
+        include /etc/nginx/conf.d/proxy-common.inc;
+    }
+
+    location = /config.js {
+        add_header Cache-Control "no-store" always;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+    }
+
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+    }
+}

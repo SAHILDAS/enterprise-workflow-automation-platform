@@ -1,9 +1,10 @@
 package com.sahildas.workflow.workflowservice.exception;
 
-public class WorkflowAlreadyExistsException extends RuntimeException {
+import com.sahildas.workflow.platform.error.ConflictException;
+
+public class WorkflowAlreadyExistsException extends ConflictException {
 
     public WorkflowAlreadyExistsException(String name) {
-        super("Workflow already exists: " + name);
+        super("workflow-name-taken", "A workflow named '" + name + "' already exists");
     }
-
 }

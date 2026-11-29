@@ -1,47 +1,115 @@
-name: Enterprise Workflow Platform CI
+name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
-    name: Build and Test Microservices
+  backend:
+    name: Backend (unit + integration tests)
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        service:
-          - services/workflow-service
-          - services/execution-service
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
-
-      - name: Build root project
-        run: mvn -B -DskipTests clean install
-
-      - name: Build service
-        working-directory: ${{ matrix.service }}
-        run: mvn -B clean package
-
-      - name: Upload JAR artifact
+      # Testcontainers uses the runner's Docker for PostgreSQL and Kafka.
+      - name: Build and verify
+        run: ./mvnw -B verify
+      - name: Test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.service == 'services/workflow-service' && 'workflow-service-jar' || 'execution-service-jar' }}
-          path: ${{ matrix.service }}/target/*.jar
+          name: backend-test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+            **/target/site/jacoco/
+          retention-days: 14
+
+  frontend:
+    name: Frontend (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  infrastructure:
+    name: Infrastructure (Terraform, shell, compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.14"
+      - name: terraform fmt
+        run: terraform fmt -check -recursive infrastructure/aws
+      - name: terraform validate
+        run: |
+          for dir in infrastructure/aws/terraform infrastructure/aws/bootstrap; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" validate
+          done
+      - name: shellcheck
+        run: shellcheck -x infrastructure/aws/scripts/*.sh infrastructure/aws/instance/*.sh scripts/*.sh frontend/docker/*.sh
+      - name: compose files
+        run: |
+          docker compose -f infrastructure/docker/docker-compose.yml --profile app --profile auth config --quiet
+          AWS_REGION=x LOG_GROUP=x REGISTRY=x IMAGE_TAG=x DATABASE_URL=x DATABASE_USERNAME=x DATABASE_PASSWORD=x \
+            docker compose -f infrastructure/aws/instance/docker-compose.yml config --quiet
+
+  images:
+    name: Container images
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - name: workflow-service
+            context: .
+            file: services/workflow-service/Dockerfile
+          - name: execution-service
+            context: .
+            file: services/execution-service/Dockerfile
+          - name: workflow-ui
+            context: frontend
+            file: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          tags: ${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
