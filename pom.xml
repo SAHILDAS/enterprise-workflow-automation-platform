@@ -121,7 +121,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-failsafe-plugin</artifactId>
-                    <version>3.5.3</version>
+                    <version>3.6.1</version>
                     <configuration>
                         <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
                         <!-- Test against compiled classes, not the repackaged Spring Boot jar -->
