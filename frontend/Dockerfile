@@ -8,7 +8,7 @@ COPY . .
 RUN npm run build
 
 # Runs as an unprivileged user on port 8080.
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 LABEL org.opencontainers.image.title="workflow-ui" \
       org.opencontainers.image.licenses="MIT"
 
