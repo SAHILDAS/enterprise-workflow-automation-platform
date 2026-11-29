@@ -74,7 +74,7 @@ jobs:
           terraform_version: "~1.14"
           terraform_wrapper: false
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
         if: inputs.action == 'deploy'
 
       # Lets `docker buildx --cache-to type=gha` in deploy.sh use the Actions cache.
